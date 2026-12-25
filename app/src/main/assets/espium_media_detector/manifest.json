@@ -1,0 +1,108 @@
+
+{
+  "manifest_version": 2,
+  "name": "Espium Media Detector",
+  "version": "1.4.0",
+  "description": "Detects accessible media and provides structured media metadata to Espium.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "media-detector@espium.browser"
+    }
+  },
+  "permissions": [
+    "geckoViewAddons",
+    "nativeMessaging",
+    "nativeMessagingFromContent",
+    "webRequest",
+    "webRequestBlocking",
+    "<all_urls>"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ],
+    "persistent": false
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "exclude_matches": [
+        "*://youtube.com/*",
+        "*://*.youtube.com/*",
+        "*://youtu.be/*",
+        "*://*.youtu.be/*",
+        "*://youtube-nocookie.com/*",
+        "*://*.youtube-nocookie.com/*",
+        "*://youtube.googleapis.com/*",
+        "*://*.youtube.googleapis.com/*"
+      ],
+      "js": [
+        "utils/error_handler.js",
+        "utils/mime_utils.js",
+        "utils/url_utils.js",
+        "utils/request_context.js",
+
+        "platforms/facebook_adapter.js",
+        "platforms/instagram_adapter.js",
+        "platforms/tiktok_adapter.js",
+        "platforms/vimeo_adapter.js",
+        "platforms/x_adapter.js",
+        "platforms/reddit_adapter.js",
+        "platforms/generic_adapter.js",
+
+        "core/media_deduplicator.js",
+        "core/media_model.js",
+        "core/media_validation.js",
+        "core/media_normalizer.js",
+        "core/media_ranker.js",
+        "core/media_registry.js",
+        "core/media_selector.js",
+
+        "core/network_capture.js",
+        "core/dom_media_detector.js",
+        "core/manifest_detector.js",
+        "core/platform_detector.js",
+        "core/detection_coordinator.js",
+
+        "core/bootstrap.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://youtube.com/*",
+        "*://*.youtube.com/*",
+        "*://youtu.be/*"
+      ],
+      "js": [
+        "youtube_filters.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "exclude_matches": [
+        "*://youtube.com/*",
+        "*://*.youtube.com/*",
+        "*://youtu.be/*",
+        "*://*.youtu.be/*",
+        "*://youtube-nocookie.com/*",
+        "*://*.youtube-nocookie.com/*",
+        "*://youtube.googleapis.com/*",
+        "*://*.youtube.googleapis.com/*"
+      ],
+      "js": [
+        "detector.js"
+      ],
+      "all_frames": true,
+      "match_about_blank": true,
+      "run_at": "document_start"
+    }
+  ]
+}

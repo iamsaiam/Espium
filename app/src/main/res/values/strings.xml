@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Espium</string>
+
+    <!-- Google Original IDs with the app's AdMob IDs -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-5917787561927137~6919160276</string>
+    <string name="admob_home_banner_unit_id" translatable="false">ca-app-pub-5917787561927137/9754187112</string>
+    <string name="admob_interstitial_ad_unit_id" translatable="false">ca-app-pub-5917787561927137/5067080022</string>
+    <string name="admob_native_ad_unit_id" translatable="false">ca-app-pub-5917787561927137/9657061725</string>
+    <string name="admob_rewarded_ad_unit_id" translatable="false">ca-app-pub-5917787561927137/8585134152</string>
+
+
+</resources>

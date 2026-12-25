@@ -1,0 +1,7 @@
+# GeckoView R8 keep rules to prevent JNI and reflection stripping
+-keep class org.mozilla.geckoview.Gecko* { *; }
+-keep interface org.mozilla.geckoview.Gecko* { *; }
+
+# libtorrent4j loads this JNI bridge reflectively.
+-keep class org.libtorrent4j.swig.libtorrent_jni { *; }
+

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "545518562564",
+    "project_id": "espium",
+    "storage_bucket": "espium.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:545518562564:android:74bde9614898d227d33451",
+        "android_client_info": {
+          "package_name": "com.aroet.espium"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAjYifnDqI5vZtgZctQFHuR34UgS3l1t-o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
