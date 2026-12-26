@@ -581,7 +581,7 @@ private suspend fun BrowserViewModel.transferLiveHlsRecording(original: Download
                     consecutiveFailures++
                     cursor = HlsLivePlaylistCursor(HlsLiveSegmentStore.lastHandledSequence(outputBase))
                     if (consecutiveFailures >= BrowserViewModel.MAX_LIVE_HLS_RETRIES) {
-                        terminalError = "The live stream could not reconnect after $BrowserViewModel.MAX_LIVE_HLS_RETRIES attempts: ${error.message ?: "network error"}"
+                        terminalError = "The live stream could not reconnect after ${BrowserViewModel.MAX_LIVE_HLS_RETRIES} attempts: ${error.message ?: "network error"}"
                         incompleteReason = terminalError
                         shouldFinalize = true
                         break

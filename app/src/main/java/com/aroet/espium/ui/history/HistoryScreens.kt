@@ -74,7 +74,7 @@ internal fun BookmarksOverview(
                         Modifier.fillMaxWidth().clickable { onOpen(url) }.padding(vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Surface(shape = RoundedCornerShape(11.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                             Icon(Icons.Default.Language, null, modifier = Modifier.padding(10.dp).size(19.dp), tint = MaterialTheme.colorScheme.primary)
                         }
                         Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
@@ -251,7 +251,7 @@ internal fun HistoryOverview(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(11.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                             ) {
                                 Icon(

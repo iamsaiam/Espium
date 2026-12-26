@@ -261,7 +261,7 @@ internal suspend fun BrowserViewModel.transferLiveDashRecordingEngine(original: 
                     failures++
                     cursor = DashLiveSegmentCursor(HlsLiveSegmentStore.lastHandledSequence(outputBase))
                     if (failures >= BrowserViewModel.MAX_LIVE_HLS_RETRIES) {
-                        terminalError = "The live DASH stream could not reconnect after $BrowserViewModel.MAX_LIVE_HLS_RETRIES attempts: ${error.message ?: "network error"}"
+                        terminalError = "The live DASH stream could not reconnect after ${BrowserViewModel.MAX_LIVE_HLS_RETRIES} attempts: ${error.message ?: "network error"}"
                         incompleteReason = terminalError
                         shouldFinalize = true
                         break
@@ -757,7 +757,23 @@ private suspend fun BrowserViewModel.fetchDashSidxIndex(
         return DashSidxParser.parse(bytes, start)
     }
 
+// Retry transient failures like HLS does; the .part file lets each attempt resume.
 private suspend fun BrowserViewModel.downloadRangedResource(resource: MediaResource, task: DownloadEntry, referer: String, destination: File) {
+    for (attempt in 0..2) {
+        try {
+            downloadRangedResourceOnce(resource, task, referer, destination)
+            return
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            currentCoroutineContext().ensureActive()
+            if (attempt == 2) throw error
+            kotlinx.coroutines.delay(300L * (attempt + 1))
+        }
+    }
+}
+
+private suspend fun BrowserViewModel.downloadRangedResourceOnce(resource: MediaResource, task: DownloadEntry, referer: String, destination: File) {
         val temporary = File("${destination.absolutePath}.part")
         temporary.parentFile?.mkdirs()
         val rangeState = prepareResourceRange(resource, temporary)

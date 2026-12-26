@@ -33,20 +33,23 @@ class MainActivity : ComponentActivity() {
         setContent {
             val appearancePreferences = remember { getSharedPreferences("browser_appearance", MODE_PRIVATE) }
             var appearanceRevision by remember { mutableIntStateOf(0) }
+            val preferenceListener = remember(appearancePreferences) {
+                android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> appearanceRevision++ }
+            }
             DisposableEffect(appearancePreferences) {
-                val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> appearanceRevision++ }
-                appearancePreferences.registerOnSharedPreferenceChangeListener(listener)
-                onDispose { appearancePreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+                appearancePreferences.registerOnSharedPreferenceChangeListener(preferenceListener)
+                onDispose { appearancePreferences.unregisterOnSharedPreferenceChangeListener(preferenceListener) }
             }
             val themeMode = remember(appearanceRevision) { appearancePreferences.getString("theme_mode", "system") ?: "system" }
-            val dynamicColors = remember(appearanceRevision) { appearancePreferences.getBoolean("dynamic_colors", true) }
+            val dynamicColors = remember(appearanceRevision) { appearancePreferences.getBoolean("dynamic_colors", false) }
+            val appFontStyle = remember(appearanceRevision) { appearancePreferences.getString("app_font_style", "claude") ?: "claude" }
             val useDarkSystemBars = when (themeMode) {
                 "dark" -> true
                 "light" -> false
                 else -> isSystemInDarkTheme()
             }
             SideEffect {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     window.isNavigationBarContrastEnforced = false
                 }
                 WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -54,7 +57,7 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !useDarkSystemBars
                 }
             }
-            EspiumTheme(themeMode = themeMode, dynamicColors = dynamicColors) {
+            EspiumTheme(themeMode = themeMode, dynamicColors = dynamicColors, appFontStyle = appFontStyle) {
                 Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onSurface) {
                     BrowserScreen(browserViewModel)
                 }
@@ -122,14 +125,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            if (browserViewModel.activePlayerMedia.value != null) {
-                runCatching {
-                    val params = android.app.PictureInPictureParams.Builder()
-                        .setAspectRatio(android.util.Rational(16, 9))
-                        .build()
-                    enterPictureInPictureMode(params)
-                }
+        if (browserViewModel.activePlayerMedia.value != null) {
+            runCatching {
+                val params = android.app.PictureInPictureParams.Builder()
+                    .setAspectRatio(android.util.Rational(16, 9))
+                    .build()
+                enterPictureInPictureMode(params)
             }
         }
     }

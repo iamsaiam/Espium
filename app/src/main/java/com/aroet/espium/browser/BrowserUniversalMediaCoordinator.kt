@@ -647,25 +647,20 @@ internal fun BrowserViewModel.coordinateBuildAndShowSocialMediaPrompt(
         compareByDescending<SocialMediaFormat> { extractResolutionHeight(it.qualityLabel) }
             .thenByDescending { actualFormatBitrate(it) },
     )
-    val has360pOrHigher = videoFormats.any { format ->
+    // Always remove sub-360p videos (below 360p, e.g. 144p, 240p) and non-standard/unwanted formats (like WebM)
+    videoFormats.removeAll { format ->
         val h = format.rawMedia?.height?.takeIf { it > 0 }
             ?: format.dashOption?.height?.takeIf { it > 0 }
             ?: format.hlsVariant?.height?.takeIf { it > 0 }
             ?: extractResolutionHeight(format.qualityLabel)
-        h >= 360
+        val isSub360p = h in 1..359
+        val isWebmOrJunkFormat = format.format.equals("WEBM", ignoreCase = true) || format.format.equals("WEBP", ignoreCase = true)
+        val isTinyJunk = (h == 0 && format.estimatedSizeBytes != null && format.estimatedSizeBytes < 500_000L)
+        isSub360p || isWebmOrJunkFormat || isTinyJunk
     }
-    if (has360pOrHigher) {
-        videoFormats.removeAll { format ->
-            val h = format.rawMedia?.height?.takeIf { it > 0 }
-                ?: format.dashOption?.height?.takeIf { it > 0 }
-                ?: format.hlsVariant?.height?.takeIf { it > 0 }
-                ?: extractResolutionHeight(format.qualityLabel)
-            h in 1..359 || (h == 0 && format.estimatedSizeBytes != null && format.estimatedSizeBytes < 500_000L)
-        }
-    }
+
     if (videoFormats.isNotEmpty()) {
-        // Show only requested AAC presets that the device reports it can encode.
-        // Existing standalone audio renditions are intentionally replaced for video pages.
+        // Show only requested AAC presets (>= 128 kbps) that the device reports it can encode.
         val audioSource = videoFormats.firstOrNull { format ->
             when {
                 format.hlsVariant != null -> !format.hlsVariant.isAudioOnly &&
@@ -680,7 +675,7 @@ internal fun BrowserViewModel.coordinateBuildAndShowSocialMediaPrompt(
         }
         musicFormats.clear()
         if (audioSource != null) {
-            MediaAudioTranscoder.supportedBitratePresetsKbps().forEach { bitrateKbps ->
+            MediaAudioTranscoder.supportedBitratePresetsKbps().filter { it >= 128 }.forEach { bitrateKbps ->
                 val durationSeconds = audioSource.rawMedia?.durationSeconds?.takeIf { it > 0L }
                     ?: audioSource.hlsVariant?.let { hlsPrompt?.durationSeconds?.takeIf { seconds -> seconds > 0L } }
                 val estimatedAudioBytes = durationSeconds?.let { seconds ->
@@ -688,11 +683,17 @@ internal fun BrowserViewModel.coordinateBuildAndShowSocialMediaPrompt(
                         Math.addExact(Math.multiplyExact(seconds, bitrateKbps.toLong() * 1_000L) / 8L, 32L * 1024L)
                     }.getOrNull()
                 }
+                val qualityTag = when {
+                    bitrateKbps >= 320 -> "Ultra HQ"
+                    bitrateKbps >= 256 -> "High Quality"
+                    bitrateKbps >= 192 -> "Enhanced"
+                    else -> "Standard"
+                }
                 musicFormats += SocialMediaFormat(
                     id = "audio-export:${audioSource.id}:$bitrateKbps",
                     category = "AUDIO",
-                    title = "M4A · $bitrateKbps kbps",
-                    description = "AAC audio extracted from detected video",
+                    title = "M4A Audio · $bitrateKbps kbps ($qualityTag)",
+                    description = "AAC high-fidelity audio auto-converted from video",
                     format = "M4A",
                     qualityLabel = "$bitrateKbps kbps",
                     estimatedSizeBytes = estimatedAudioBytes,
@@ -702,6 +703,10 @@ internal fun BrowserViewModel.coordinateBuildAndShowSocialMediaPrompt(
                 )
             }
         }
+    }
+    musicFormats.removeAll { format ->
+        val kbps = extractBitrateKbps(format.qualityLabel)
+        kbps in 1..127
     }
     musicFormats.sortByDescending { extractBitrateKbps(it.qualityLabel) }
 
@@ -725,13 +730,15 @@ internal fun BrowserViewModel.coordinateBuildAndShowSocialMediaPrompt(
         resolutionMessage = resolutionMessage,
     )
 
-    safeMediaList.firstOrNull()?.let { probeMedia ->
-        probeMediaSizeAsync(
-            pageUrl,
-            probeMedia.url,
-            activeTab?.privateMode ?: false,
-            probeMedia.requestReferer,
-        )
+    safeMediaList.take(6).forEach { probeMedia ->
+        if (probeMedia.sizeBytes == null || probeMedia.sizeBytes <= 0L) {
+            probeMediaSizeAsync(
+                pageUrl,
+                probeMedia.url,
+                activeTab?.privateMode ?: false,
+                probeMedia.requestReferer,
+            )
+        }
     }
 }
 

@@ -38,7 +38,7 @@ private val Light = lightColorScheme(
 )
 private val Dark = darkColorScheme(
     primary = EspiumPalette.DarkPrimary,
-    onPrimary = Color(0xFF061B3F),
+    onPrimary = Color(0xFF2B140B),
     primaryContainer = EspiumPalette.DarkSelection,
     onPrimaryContainer = EspiumPalette.DarkText,
     secondary = EspiumPalette.DarkCyan,
@@ -68,7 +68,12 @@ private val EspiumShapes = Shapes(
 )
 
 @Composable
-fun EspiumTheme(themeMode: String = "system", dynamicColors: Boolean = true, content: @Composable () -> Unit) {
+fun EspiumTheme(
+    themeMode: String = "system",
+    dynamicColors: Boolean = true,
+    appFontStyle: String = "default",
+    content: @Composable () -> Unit,
+) {
     val darkTheme = when (themeMode) {
         "light" -> false
         "dark" -> true
@@ -78,9 +83,19 @@ fun EspiumTheme(themeMode: String = "system", dynamicColors: Boolean = true, con
     val colorScheme = if (dynamicColors && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
         if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else if (darkTheme) Dark else Light
+
+    val selectedFontFamily = if (appFontStyle.equals("claude", true) || appFontStyle.equals("serif", true)) {
+        androidx.compose.ui.text.font.FontFamily.Serif
+    } else {
+        Figtree
+    }
+    val typography = androidx.compose.runtime.remember(selectedFontFamily) {
+        createTypography(selectedFontFamily)
+    }
+
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography,
+        typography = typography,
         shapes = EspiumShapes,
         content = content,
     )

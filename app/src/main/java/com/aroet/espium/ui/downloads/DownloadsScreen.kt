@@ -63,7 +63,7 @@ internal fun DownloadSaveDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(24.dp),
         containerColor = MaterialTheme.colorScheme.surface.copy(alpha = .94f),
         tonalElevation = 0.dp,
         title = { Text(if (confirmLabel == "Start recording") "Record live video" else if (isVideo) "Download video" else "Download file", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
@@ -883,7 +883,7 @@ internal fun DownloadsOverview(
                             Checkbox(checked = isSelected, onCheckedChange = {
                                 selectedFileIds = if (it) selectedFileIds + entry.id else selectedFileIds - entry.id
                             })
-                        } else Surface(shape = RoundedCornerShape(13.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        } else Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                             Icon(icon, null, modifier = Modifier.padding(11.dp).size(22.dp), tint = MaterialTheme.colorScheme.primary)
                         }
                         Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
@@ -1063,7 +1063,7 @@ private fun TorrentDownloadCard(
     }
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable(onClick = onDetails),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {

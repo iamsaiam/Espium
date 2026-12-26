@@ -89,15 +89,15 @@ private const val DISMISSED_AUTO_SHORTCUTS_KEY = "dismissed_auto_shortcut_hosts"
 private const val CONTINUE_DISMISSED_THROUGH_KEY = "continue_dismissed_through"
 
 internal object FocusHomeColors {
-    val Background = Color(0xFF202124)
-    val Surface = Color(0xFF292A2D)
-    val Border = Color(0xFF3C4043)
-    val Text = Color(0xFFE8EAED)
-    val Muted = Color(0xFFBDC1C6)
-    val Dim = Color(0xFF5F6368)
-    val Accent = Color(0xFF5EE6F0)
-    val Violet = Color(0xFF8B7CFF)
-    val Chip = Color(0xFF303134)
+    val Background = Color(0xFF262624)
+    val Surface = Color(0xFF30302E)
+    val Border = Color(0xFF454542)
+    val Text = Color(0xFFF5F4EE)
+    val Muted = Color(0xFFC2C0B6)
+    val Dim = Color(0xFF6B6A64)
+    val Accent = Color(0xFFE58B6D)
+    val Violet = Color(0xFFD9B8A0)
+    val Chip = Color(0xFF393937)
 }
 
 private fun loadHomeShortcuts(preferences: android.content.SharedPreferences): List<HomeShortcut> = runCatching {
@@ -340,6 +340,44 @@ internal fun HomePage(
                 }
             } else {
 
+                if (!bookmarkLanding) {
+                    Text(
+                        "Espium",
+                        Modifier.fillMaxWidth().padding(top = 48.dp, bottom = 18.dp),
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                            fontSize = 44.sp,
+                            lineHeight = 50.sp,
+                            letterSpacing = (-0.5).sp,
+                        ),
+                        color = homeTextColor,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+
+                if (!bookmarkLanding) {
+                    var homeQuery by remember(tabId) { mutableStateOf("") }
+                    androidx.compose.material3.OutlinedTextField(
+                        value = homeQuery,
+                        onValueChange = { homeQuery = it },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 16.dp),
+                        singleLine = true,
+                        shape = RoundedCornerShape(28.dp),
+                        placeholder = { Text("Search or type web address", color = homeSecondaryTextColor) },
+                        leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.Search, null, tint = MaterialTheme.colorScheme.primary) },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                            onSearch = { if (homeQuery.isNotBlank()) onNavigate(homeQuery.trim()) },
+                        ),
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = homeTextColor,
+                            unfocusedTextColor = homeTextColor,
+                            unfocusedBorderColor = homeSecondaryTextColor.copy(alpha = .35f),
+                        ),
+                    )
+                }
+
                 if (shortcutsEnabled && !bookmarkLanding && !privateMode) {
                     val shortcutIconSurface = when {
                         showWallpaper -> Color.White.copy(alpha = .10f)
@@ -380,7 +418,8 @@ internal fun HomePage(
                                     ) {
                                         Box(
                                             modifier = Modifier.size(48.dp).drawBehind {
-                                                drawCircle(
+                                                drawRoundRect(
+                                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx()),
                                                     color = addShortcutOutline,
                                                     style = Stroke(
                                                         width = 1.3.dp.toPx(),
@@ -392,7 +431,7 @@ internal fun HomePage(
                                         ) {
                                             Surface(
                                                 modifier = Modifier.size(40.dp),
-                                                shape = CircleShape,
+                                                shape = RoundedCornerShape(14.dp),
                                                 color = shortcutIconSurface,
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
@@ -803,7 +842,7 @@ private fun HomeShortcutRailTile(
             verticalArrangement = Arrangement.Top,
         ) {
             Box(Modifier.size(48.dp)) {
-                Surface(shape = CircleShape, color = iconSurface, modifier = Modifier.fillMaxSize()) {
+                Surface(shape = RoundedCornerShape(16.dp), color = iconSurface, modifier = Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         if (favicon != null) {
                             Image(

@@ -23,21 +23,26 @@ internal fun AppearanceSettingsPage(
     homepagePreferences: android.content.SharedPreferences,
 ) {
     var revision by remember { mutableIntStateOf(0) }
+    val prefListener = remember(preferences) {
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
+    }
     DisposableEffect(preferences) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
-        preferences.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        preferences.registerOnSharedPreferenceChangeListener(prefListener)
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(prefListener) }
+    }
+    val homePrefListener = remember(homepagePreferences) {
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
     }
     DisposableEffect(homepagePreferences) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
-        homepagePreferences.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { homepagePreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        homepagePreferences.registerOnSharedPreferenceChangeListener(homePrefListener)
+        onDispose { homepagePreferences.unregisterOnSharedPreferenceChangeListener(homePrefListener) }
     }
     val themeMode = remember(revision) { preferences.getString("theme_mode", "system") ?: "system" }
     val dynamicColors = remember(revision) { preferences.getBoolean("dynamic_colors", false) }
+    val appFontStyle = remember(revision) { preferences.getString("app_font_style", "claude") ?: "claude" }
     val bottomToolbarEnabled = remember(revision) { preferences.getBoolean("bottom_toolbar_enabled", true) }
     val autoHideBrowserBars = remember(revision) { preferences.getBoolean("auto_hide_browser_bars", true) }
-    val addressBarAtBottom = remember(revision) { preferences.getBoolean("address_bar_bottom", false) }
+    val addressBarAtBottom = remember(revision) { preferences.getBoolean("address_bar_bottom", true) }
     var activeDialog by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp).padding(top = 12.dp, bottom = 24.dp)) {
@@ -48,6 +53,10 @@ internal fun AppearanceSettingsPage(
                 "dark" -> "Dark"
                 else -> "System default"
             }) { activeDialog = "theme" }
+            AppearanceDivider()
+            AppearanceActionRow(Icons.Default.FontDownload, "App font style", if (appFontStyle == "sans") "Standard Sans-Serif" else "Editorial Serif") {
+                activeDialog = "font_style"
+            }
             AppearanceDivider()
             AppearanceSwitchRow(Icons.Default.ColorLens, "Dynamic colors", "Use colors from your device wallpaper.", dynamicColors) {
                 preferences.edit().putBoolean("dynamic_colors", it).apply()
@@ -132,6 +141,21 @@ internal fun AppearanceSettingsPage(
                     listOf("system" to "System default", "light" to "Light", "dark" to "Dark").forEach { (value, title) ->
                         Row(Modifier.fillMaxWidth().clickable { preferences.edit().putString("theme_mode", value).apply(); activeDialog = null }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = themeMode == value, onClick = { preferences.edit().putString("theme_mode", value).apply(); activeDialog = null })
+                            Text(title, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { activeDialog = null }) { Text("Done") } },
+        )
+        "font_style" -> AlertDialog(
+            onDismissRequest = { activeDialog = null },
+            title = { Text("App font style") },
+            text = {
+                Column {
+                    listOf("claude" to "Editorial Serif", "sans" to "Standard Sans-Serif").forEach { (value, title) ->
+                        Row(Modifier.fillMaxWidth().clickable { preferences.edit().putString("app_font_style", value).apply(); activeDialog = null }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = appFontStyle == value, onClick = { preferences.edit().putString("app_font_style", value).apply(); activeDialog = null })
                             Text(title, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyLarge)
                         }
                     }

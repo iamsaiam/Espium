@@ -21,7 +21,7 @@ internal object MediaAudioTranscoder {
     private const val AAC_MIME = "audio/mp4a-latm"
     private const val AAC_LC_PROFILE = MediaCodecInfo.CodecProfileLevel.AACObjectLC
     private const val CODEC_TIMEOUT_US = 10_000L
-    private val bitratePresetsKbps = listOf(128, 360)
+    private val bitratePresetsKbps = listOf(128, 192, 256, 320)
     private val codecMutex = Mutex()
     private data class EncoderPreset(val bitrateKbps: Int, val sampleRate: Int, val codecName: String)
 

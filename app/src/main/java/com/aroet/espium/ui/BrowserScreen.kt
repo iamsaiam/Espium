@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.aroet.espium.ui
 
+import androidx.compose.ui.draw.alpha
 import com.aroet.espium.ui.browser.PrivacySettingsDialog
 import com.aroet.espium.ui.browser.SiteSecurityDialog
 import com.aroet.espium.ui.browser.SiteSettingsDialog
@@ -640,6 +643,7 @@ fun BrowserScreen(model: BrowserViewModel = viewModel()) {
     val askDownloadLocation by model.askDownloadLocation.collectAsState()
     val torrentStorageRoot by model.torrentStorageRoot.collectAsState()
     val pendingDownload by model.pendingDownload.collectAsState()
+    com.aroet.espium.ui.browser.LongPressMenu(model)
     val hlsVariantPrompt by model.hlsVariantPrompt.collectAsState()
     val detectedMediaSelection by model.detectedMediaSelection.collectAsState()
     val mediaPreparation by model.mediaPreparation.collectAsState()
@@ -730,18 +734,22 @@ fun BrowserScreen(model: BrowserViewModel = viewModel()) {
         context.getSharedPreferences("browser_home", android.content.Context.MODE_PRIVATE)
     }
     var homePreferencesRevision by remember { mutableIntStateOf(0) }
-    DisposableEffect(homePreferences) {
-        val homepagePreferenceKeys = setOf(
+    val homepagePreferenceKeys = remember {
+        setOf(
             "homepage_enabled", "homepage_destination", "homepage_custom_url", "wallpapers_enabled",
             "shortcuts_enabled", "saved_home_shortcuts", "privacy_report_enabled", "continue_enabled",
             "recently_visited_enabled", "opening_screen", "tab_layout", "close_tabs_after",
             "inactive_tabs_enabled", "tab_groups_enabled",
         )
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+    }
+    val homePreferenceListener = remember(homePreferences) {
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key in homepagePreferenceKeys || key == "tab_group_names") homePreferencesRevision++
         }
-        homePreferences.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { homePreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    DisposableEffect(homePreferences) {
+        homePreferences.registerOnSharedPreferenceChangeListener(homePreferenceListener)
+        onDispose { homePreferences.unregisterOnSharedPreferenceChangeListener(homePreferenceListener) }
     }
     val homepageEnabled = remember(homePreferencesRevision) { homePreferences.getBoolean("homepage_enabled", true) }
     val homepageDestination = remember(homePreferencesRevision) { homePreferences.getString("homepage_destination", "espium") ?: "espium" }
@@ -761,14 +769,16 @@ fun BrowserScreen(model: BrowserViewModel = viewModel()) {
     val appearancePreferences = remember(context) { context.getSharedPreferences("browser_appearance", android.content.Context.MODE_PRIVATE) }
     val accessibilityPreferences = remember(context) { context.getSharedPreferences("browser_accessibility", android.content.Context.MODE_PRIVATE) }
     var appearancePreferencesRevision by remember { mutableIntStateOf(0) }
+    val appearancePreferenceListener = remember(appearancePreferences) {
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> appearancePreferencesRevision++ }
+    }
     DisposableEffect(appearancePreferences) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> appearancePreferencesRevision++ }
-        appearancePreferences.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { appearancePreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        appearancePreferences.registerOnSharedPreferenceChangeListener(appearancePreferenceListener)
+        onDispose { appearancePreferences.unregisterOnSharedPreferenceChangeListener(appearancePreferenceListener) }
     }
     val bottomToolbarEnabled = remember(appearancePreferencesRevision) { appearancePreferences.getBoolean("bottom_toolbar_enabled", true) }
     val autoHideBrowserBars = remember(appearancePreferencesRevision) { appearancePreferences.getBoolean("auto_hide_browser_bars", true) }
-    val addressBarAtBottom = remember(appearancePreferencesRevision) { appearancePreferences.getBoolean("address_bar_bottom", false) }
+    val addressBarAtBottom = remember(appearancePreferencesRevision) { appearancePreferences.getBoolean("address_bar_bottom", true) }
     val showToolbarHome = remember(appearancePreferencesRevision) { appearancePreferences.getBoolean("toolbar_home", true) }
     val showToolbarBack = remember(appearancePreferencesRevision) { appearancePreferences.getBoolean("toolbar_back", true) }
     val showToolbarNewTab = remember(appearancePreferencesRevision) { appearancePreferences.getBoolean("toolbar_new_tab", true) }
@@ -777,10 +787,12 @@ fun BrowserScreen(model: BrowserViewModel = viewModel()) {
     val showToolbarMenu = remember(appearancePreferencesRevision) { appearancePreferences.getBoolean("toolbar_menu", true) }
     val showMenuItem: (String) -> Boolean = { key -> appearancePreferences.getBoolean("menu_$key", true) }
     var downloadPreferencesRevision by remember { mutableIntStateOf(0) }
+    val downloadPreferenceListener = remember(browserDownloadPreferences) {
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> downloadPreferencesRevision++ }
+    }
     DisposableEffect(browserDownloadPreferences) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> downloadPreferencesRevision++ }
-        browserDownloadPreferences.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { browserDownloadPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        browserDownloadPreferences.registerOnSharedPreferenceChangeListener(downloadPreferenceListener)
+        onDispose { browserDownloadPreferences.unregisterOnSharedPreferenceChangeListener(downloadPreferenceListener) }
     }
     val autoOpenDownloads = remember(downloadPreferencesRevision) { browserDownloadPreferences.getBoolean("auto_open_completed", false) }
     val searchPreferences = remember(context) {
@@ -809,14 +821,16 @@ fun BrowserScreen(model: BrowserViewModel = viewModel()) {
     }
     val searchEngineForTab = if (tab?.privateMode == true) privateSearchEngine else searchEngine
     var suggestionPreferencesRevision by remember { mutableIntStateOf(0) }
-    DisposableEffect(searchPreferences) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+    val searchPreferenceListener = remember(searchPreferences) {
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key in setOf("show_browser_suggestions", "show_search_suggestions", "show_suggestions_private", "show_recent_searches", "suggest_history", "suggest_bookmarks", "suggest_clipboard", "suggest_voice_search", "autocomplete_urls", "recent_search_queries")) {
                 suggestionPreferencesRevision++
             }
         }
-        searchPreferences.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { searchPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    DisposableEffect(searchPreferences) {
+        searchPreferences.registerOnSharedPreferenceChangeListener(searchPreferenceListener)
+        onDispose { searchPreferences.unregisterOnSharedPreferenceChangeListener(searchPreferenceListener) }
     }
     val browserSuggestionsEnabled = remember(suggestionPreferencesRevision) { searchPreferences.getBoolean("show_browser_suggestions", true) }
     val historySuggestionsEnabled = remember(suggestionPreferencesRevision) { searchPreferences.getBoolean("suggest_history", true) }
@@ -950,12 +964,16 @@ fun BrowserScreen(model: BrowserViewModel = viewModel()) {
                         if (bitmap != null) {
                             val scale = minOf(1f, 360f / bitmap.width, 560f / bitmap.height)
                             val preview = if (scale < 1f) {
-                                Bitmap.createScaledBitmap(
+                                val scaled = Bitmap.createScaledBitmap(
                                     bitmap,
                                     (bitmap.width * scale).toInt().coerceAtLeast(1),
                                     (bitmap.height * scale).toInt().coerceAtLeast(1),
                                     true,
                                 )
+                                if (scaled !== bitmap) {
+                                    runCatching { bitmap.recycle() }
+                                }
+                                scaled
                             } else bitmap
                             model.updateTabPreview(previewTabId, preview)
                         }
@@ -1350,6 +1368,7 @@ fun BrowserScreen(model: BrowserViewModel = viewModel()) {
             appearancePreferences = appearancePreferences,
             searchPreferences = searchPreferences,
             homePreferencesForAppearance = homePreferences,
+            browserViewModel = model,
             onTranslateEnabledChange = model::setTranslationEnabled,
             accessibilityPreferences = accessibilityPreferences,
             onDefaultTextZoomChange = model::setDefaultTextZoom,
@@ -1390,6 +1409,11 @@ fun BrowserScreen(model: BrowserViewModel = viewModel()) {
                 privateSearchEngine = engine
                 searchPreferences.edit().putString("private_engine", engine.name).apply()
             },
+            onOpenUrl = { url ->
+                showPrivacySettings = false
+                settingsCategory = null
+                model.navigate(url)
+            },
             onAskDownloadLocationChange = model::setAskDownloadLocation,
             onQueryChange = { settingsQuery = it },
             onCategorySelected = { selected ->
@@ -1423,7 +1447,8 @@ fun BrowserScreen(model: BrowserViewModel = viewModel()) {
                 BasicTextField(
                     value = address,
                     onValueChange = { address = it },
-                    modifier = Modifier.weight(1f).height(48.dp).semantics {
+                    // Home has its own search box, so the bar stays invisible there until tapped.
+                    modifier = Modifier.weight(1f).height(48.dp).alpha(if (isHome && !addressFocused) 0f else 1f).semantics {
                         contentDescription = "Address and search"
                     }.onFocusChanged {
                         if (it.isFocused && !addressFocused) address = address.copy(selection = TextRange(0, address.text.length))
@@ -1440,11 +1465,12 @@ fun BrowserScreen(model: BrowserViewModel = viewModel()) {
                     }),
                     decorationBox = { innerTextField ->
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            val searchShape = RoundedCornerShape(10.dp)
+                            val searchShape = RoundedCornerShape(26.dp)
                             Surface(
-                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
                                 shape = searchShape,
-                                color = if (focusHomeChrome) FocusHomeColors.Surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
+                                border = if (addressFocused) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                                color = if (tab?.privateMode == true) androidx.compose.ui.graphics.Color(0xFF7E57C2).copy(alpha = .28f) else if (focusHomeChrome) FocusHomeColors.Surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
                                 tonalElevation = 0.dp,
                             ) {}
                             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 48.dp) {
@@ -1452,7 +1478,7 @@ fun BrowserScreen(model: BrowserViewModel = viewModel()) {
                                     Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    if (isHome || addressFocused) {
+                                    if (addressFocused) {
                                         SearchEnginePicker(
                                             engine = searchEngineForTab,
                                             engines = SEARCH_BAR_ENGINES,
@@ -1472,7 +1498,7 @@ fun BrowserScreen(model: BrowserViewModel = viewModel()) {
                                     } else {
                                         IconButton(onClick = { showSiteSecurityInfo = true }) {
                                             Icon(
-                                                if (tab.securityVerified == true) Icons.Default.Lock else Icons.Default.Info,
+                                                if (tab?.securityVerified == true) Icons.Default.Lock else Icons.Default.Info,
                                                 "Site information",
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(20.dp),
@@ -1540,7 +1566,7 @@ fun BrowserScreen(model: BrowserViewModel = viewModel()) {
                                                 }
                                             }
                                         }
-                                    } else if (isHome && voiceSearchEnabled) {
+                                    } else if (addressFocused && address.text.isEmpty() && voiceSearchEnabled) {
                                         IconButton(onClick = {
                                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -1991,15 +2017,11 @@ fun BrowserScreen(model: BrowserViewModel = viewModel()) {
                                             modifier = Modifier.size(20.dp),
                                         )
                                     }
-                                    DropdownMenu(
-                                        expanded = showMenu,
+                                    if (showMenu) androidx.compose.material3.ModalBottomSheet(
                                         onDismissRequest = { showMenu = false },
-                                        modifier = Modifier.width(260.dp).heightIn(max = 720.dp),
-                                        shape = RoundedCornerShape(14.dp),
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        tonalElevation = 2.dp,
-                                        shadowElevation = 8.dp,
+                                        containerColor = MaterialTheme.colorScheme.surface,
                                     ) {
+                                        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp).padding(bottom = 16.dp)) {
                                         if (showMenuItem("new_tab")) BrowserMenuItem("New tab", Icons.Default.Add) { showMenu = false; createConfiguredTab() }
                                         if (showMenuItem("new_private_tab")) BrowserMenuItem("New Incognito tab", ImageVector.vectorResource(R.drawable.ic_incognito)) { showMenu = false; createConfiguredTab(privateMode = true) }
                                         if (showMenuItem("tabs")) BrowserMenuItem("Tabs", Icons.Default.Tab) { showMenu = false; openTabOverview() }
@@ -2055,9 +2077,11 @@ fun BrowserScreen(model: BrowserViewModel = viewModel()) {
                                         HorizontalDivider(Modifier.padding(vertical = 4.dp))
                                         if (showMenuItem("downloads")) BrowserMenuItem("Downloads", Icons.Default.FileDownload) { showMenu = false; showDownloads = true }
                                         if (showMenuItem("history")) BrowserMenuItem("History", Icons.Default.History) { showMenu = false; showHistory = true }
+                                        BrowserMenuItem("Extensions", Icons.Default.Extension) { showMenu = false; settingsCategory = "Extensions"; showPrivacySettings = true }
                                         HorizontalDivider(Modifier.padding(vertical = 4.dp))
                                         if (showMenuItem("settings")) BrowserMenuItem("Settings", Icons.Default.Settings) { showMenu = false; showPrivacySettings = true }
                                         if (showMenuItem("clear_data")) BrowserMenuItem("Clear browsing data", Icons.Default.DeleteSweep) { showMenu = false; showClearBrowsingDataConfirmation = true }
+                                        }
                                     }
                                 }
                             }

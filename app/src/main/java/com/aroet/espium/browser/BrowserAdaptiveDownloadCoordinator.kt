@@ -362,9 +362,10 @@ internal fun BrowserViewModel.coordinatePrepareHlsDownload(
                     isAudioOnly = true,
                 )
             }
+            val filteredParsedVariants = parsedVariants.filter { it.height >= 360 || it.height == 0 }
             val selectableVariants = if (sourcePlaylistOnly && audioOnlyVariants.isNotEmpty()) {
                 audioOnlyVariants
-            } else parsedVariants + audioOnlyVariants
+            } else filteredParsedVariants + audioOnlyVariants
 
             val hlsPrompt = HlsVariantPrompt(
                 title = cleanMediaDisplayTitle(sourceMedia.title)
@@ -643,7 +644,7 @@ internal fun BrowserViewModel.coordinatePrepareDashDownload(
                 pageUrl = pageUrl,
                 requestReferer = referer,
                 requestHeadersJson = media.requestHeadersJson,
-                videoOptions = parsed.video.map {
+                videoOptions = parsed.video.filter { it.height >= 360 || it.height == 0 }.map {
                     DashQualityOption(
                         id = it.id,
                         label = it.label,

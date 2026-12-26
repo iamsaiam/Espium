@@ -219,14 +219,23 @@ internal fun BrowserViewModel.coordinateApplyPrivacySettings(settings: BrowserPr
 
 internal fun BrowserViewModel.coordinateConfigurePrivacySettings(runtime: GeckoRuntime, settings: BrowserPrivacySettings) {
     runtime.settings.contentBlocking.apply {
+        setEnhancedTrackingProtectionLevel(
+            if (settings.trackingProtectionEnabled) ContentBlocking.EtpLevel.STRICT
+            else ContentBlocking.EtpLevel.DEFAULT
+        )
         setCookieBehavior(settings.cookieBehavior)
         setCookieBehaviorPrivateMode(ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY_AND_ISOLATE_OTHERS)
         setAntiTracking(
             if (settings.trackingProtectionEnabled) {
                 ContentBlocking.AntiTracking.DEFAULT or
-                        ContentBlocking.AntiTracking.FINGERPRINTING or
-                        ContentBlocking.AntiTracking.CRYPTOMINING
+                    ContentBlocking.AntiTracking.FINGERPRINTING or
+                    ContentBlocking.AntiTracking.CRYPTOMINING
             } else ContentBlocking.AntiTracking.NONE,
+        )
+        setSafeBrowsing(
+            ContentBlocking.SafeBrowsing.DEFAULT or
+                ContentBlocking.SafeBrowsing.MALWARE or
+                ContentBlocking.SafeBrowsing.PHISHING,
         )
     }
 }

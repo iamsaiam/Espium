@@ -26,8 +26,8 @@ android {
 
         minSdk = 28
         targetSdk = 37
-        versionCode = 4
-        versionName = "4.0"
+        versionCode = 5
+        versionName = "5.0"
         buildConfigField("String", "UNSPLASH_ACCESS_KEY", "\"$unsplashAccessKey\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

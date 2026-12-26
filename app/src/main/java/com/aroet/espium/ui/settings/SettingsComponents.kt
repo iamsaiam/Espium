@@ -98,9 +98,9 @@ internal fun SearchPreferenceSwitch(
 }
 
 internal fun settingsItemShape(index: Int, count: Int): androidx.compose.ui.graphics.Shape = when {
-    count <= 1 -> RoundedCornerShape(10.dp)
-    index == 0 -> RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)
-    index == count - 1 -> RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp)
+    count <= 1 -> RoundedCornerShape(20.dp)
+    index == 0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+    index == count - 1 -> RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)
     else -> androidx.compose.ui.graphics.RectangleShape
 }
 

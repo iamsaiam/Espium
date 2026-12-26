@@ -212,10 +212,12 @@ internal fun SiteSettingsDialog(
     var showRangeChoices by remember { mutableStateOf(false) }
     var showSiteZoomDialog by remember { mutableStateOf(false) }
     var siteSettingsRevision by remember { mutableIntStateOf(0) }
+    val siteSettingsListener = remember(siteSettingsPreferences) {
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> siteSettingsRevision++ }
+    }
     DisposableEffect(siteSettingsPreferences) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> siteSettingsRevision++ }
-        siteSettingsPreferences.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { siteSettingsPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        siteSettingsPreferences.registerOnSharedPreferenceChangeListener(siteSettingsListener)
+        onDispose { siteSettingsPreferences.unregisterOnSharedPreferenceChangeListener(siteSettingsListener) }
     }
     val siteZoomValues = remember(accessibilityPreferences.getString("site_text_zooms", "{}")) {
         runCatching { org.json.JSONObject(accessibilityPreferences.getString("site_text_zooms", "{}").orEmpty()) }

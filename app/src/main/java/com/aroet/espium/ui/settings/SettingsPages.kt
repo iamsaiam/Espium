@@ -268,10 +268,12 @@ internal fun AccessibilitySettingsPage(
 ) {
     val context = LocalContext.current
     var revision by remember { mutableIntStateOf(0) }
+    val preferenceListener = remember(preferences) {
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
+    }
     DisposableEffect(preferences) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
-        preferences.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener) }
     }
     val automaticFontSize = remember(revision) { preferences.getBoolean("automatic_font_size", true) }
     val textZoom = remember(revision) { preferences.getInt("default_text_zoom", 100).coerceIn(50, 200) }
@@ -528,12 +530,14 @@ internal fun HomepageSettingsPage(preferences: android.content.SharedPreferences
 @Composable
 internal fun TabSettingsPage(preferences: android.content.SharedPreferences) {
     var revision by remember { mutableIntStateOf(0) }
-    DisposableEffect(preferences) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+    val tabPrefListener = remember(preferences) {
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key in setOf("tab_layout", "close_tabs_after", "inactive_tabs_enabled", "tab_groups_enabled")) revision++
         }
-        preferences.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    DisposableEffect(preferences) {
+        preferences.registerOnSharedPreferenceChangeListener(tabPrefListener)
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(tabPrefListener) }
     }
     val layout = remember(revision) { preferences.getString("tab_layout", "grid") ?: "grid" }
     val closeAfter = remember(revision) { preferences.getString("close_tabs_after", "never") ?: "never" }

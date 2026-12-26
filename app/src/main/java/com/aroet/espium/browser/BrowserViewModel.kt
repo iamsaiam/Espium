@@ -74,6 +74,16 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     }
     internal val runtime get() = runtimeHolder.value
     private val mediaDetectorManager by lazy { BrowserMediaDetectorManager(this) }
+    internal val extensionManager by lazy { BrowserExtensionManager(this) }
+    val installedExtensions get() = extensionManager.installedExtensions
+    val isExtensionInstalling get() = extensionManager.isInstalling
+    val recommendedAddons get() = extensionManager.recommendedAddons
+    fun refreshInstalledExtensions() = extensionManager.refreshInstalledExtensions()
+    fun installExtensionFromUrl(url: String) = extensionManager.installExtensionFromUrl(url)
+    fun installExtensionFromFile(uri: Uri) = extensionManager.installExtensionFromFile(uri)
+    fun toggleExtensionEnabled(item: ExtensionItem, enabled: Boolean) = extensionManager.toggleExtensionEnabled(item, enabled)
+    fun togglePrivateBrowsingAllowed(item: ExtensionItem, allowed: Boolean) = extensionManager.togglePrivateBrowsingAllowed(item, allowed)
+    fun uninstallExtension(item: ExtensionItem) = extensionManager.uninstallExtension(item)
 
     internal val _tabs = MutableStateFlow<List<BrowserTab>>(emptyList())
     val tabs: StateFlow<List<BrowserTab>> = _tabs.asStateFlow()
@@ -110,6 +120,17 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     internal val downloadHttpClient = OkHttpClient.Builder().retryOnConnectionFailure(true).build()
     internal val _askDownloadLocation = MutableStateFlow(false)
     val askDownloadLocation: StateFlow<Boolean> = _askDownloadLocation.asStateFlow()
+    private val _contextTarget = MutableStateFlow<Pair<GeckoSession, GeckoSession.ContentDelegate.ContextElement>?>(null)
+    val contextTarget = _contextTarget.asStateFlow()
+    fun dismissContextMenu() { _contextTarget.value = null }
+    fun isPrivateSession(session: GeckoSession) = _tabs.value.firstOrNull { it.session === session }?.privateMode == true
+    fun downloadFromContextMenu(session: GeckoSession, url: String, referrer: String?) {
+        val flags = if (isPrivateSession(session)) org.mozilla.geckoview.GeckoWebExecutor.FETCH_FLAGS_PRIVATE else org.mozilla.geckoview.GeckoWebExecutor.FETCH_FLAGS_NONE
+        org.mozilla.geckoview.GeckoWebExecutor(runtime).fetch(org.mozilla.geckoview.WebRequest.Builder(url).referrer(referrer).build(), flags).accept(
+            { response -> if (response != null) receiveDownload(session, response) },
+            { _downloadMessage.value = "Couldn't download this file." },
+        )
+    }
     internal val _pendingDownload = MutableStateFlow<PendingBrowserDownload?>(null)
     val pendingDownload: StateFlow<PendingBrowserDownload?> = _pendingDownload.asStateFlow()
     internal val _hlsVariantPrompt = MutableStateFlow<HlsVariantPrompt?>(null)
@@ -505,6 +526,10 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         session.setContentDelegate(object : GeckoSession.ContentDelegate {
+            override fun onContextMenu(session: GeckoSession, screenX: Int, screenY: Int, element: GeckoSession.ContentDelegate.ContextElement) {
+                if (element.linkUri != null || element.srcUri != null) _contextTarget.value = session to element
+            }
+
             override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
                 receiveDownload(session, response)
             }
@@ -603,6 +628,12 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             ): GeckoResult<AllowOrDeny>? {
                 if (Uri.parse(request.uri).scheme.equals("magnet", ignoreCase = true)) {
                     addTorrentMagnet(request.uri)
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
+                if (request.uri.contains(".xpi", ignoreCase = true) ||
+                    (request.uri.contains("addons.mozilla.org", ignoreCase = true) && request.uri.contains("/downloads/file/", ignoreCase = true))
+                ) {
+                    installExtensionFromUrl(request.uri)
                     return GeckoResult.fromValue(AllowOrDeny.DENY)
                 }
                 val intentAction = handleIntentUriNavigation(session, request.uri, getApplication<Application>())

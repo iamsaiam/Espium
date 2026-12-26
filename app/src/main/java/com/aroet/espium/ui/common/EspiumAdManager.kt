@@ -26,10 +26,10 @@ internal object EspiumAdManager {
     private const val MIN_INTERSTITIAL_GAP_MS = 180_000L // 3 minutes
 
     // --- Cached Ads ---
-    private var cachedRewardedAd: RewardedAd? = null
+    private var cachedRewardedAd: java.lang.ref.WeakReference<RewardedAd>? = null
     private var isPreloadingRewarded = false
 
-    private var cachedInterstitialAd: InterstitialAd? = null
+    private var cachedInterstitialAd: java.lang.ref.WeakReference<InterstitialAd>? = null
     private var isPreloadingInterstitial = false
 
     @Synchronized
@@ -50,20 +50,20 @@ internal object EspiumAdManager {
     // ==========================================
     @Synchronized
     fun preloadRewardedAd(context: Context) {
-        if (cachedRewardedAd != null || isPreloadingRewarded || sessionRewardedAdsShown >= MAX_REWARDED_ADS_PER_SESSION) {
+        if (cachedRewardedAd?.get() != null || isPreloadingRewarded || sessionRewardedAdsShown >= MAX_REWARDED_ADS_PER_SESSION) {
             return
         }
-        val activity = context as? Activity ?: return
+        val appContext = context.applicationContext
         isPreloadingRewarded = true
-        val adUnitId = context.getString(R.string.admob_rewarded_ad_unit_id)
+        val adUnitId = appContext.getString(R.string.admob_rewarded_ad_unit_id)
 
         RewardedAd.load(
-            activity,
+            appContext,
             adUnitId,
             AdRequest.Builder().build(),
             object : RewardedAdLoadCallback() {
                 override fun onAdLoaded(ad: RewardedAd) {
-                    cachedRewardedAd = ad
+                    cachedRewardedAd = java.lang.ref.WeakReference(ad)
                     isPreloadingRewarded = false
                 }
 
@@ -86,7 +86,7 @@ internal object EspiumAdManager {
         }
 
         val activity = context as? Activity
-        if (activity == null) {
+        if (activity == null || activity.isFinishing || activity.isDestroyed) {
             onAdFinished()
             return
         }
@@ -103,12 +103,13 @@ internal object EspiumAdManager {
         val timeoutRunnable = Runnable { triggerOnce() }
         handler.postDelayed(timeoutRunnable, 2800L)
 
-        val preloaded = cachedRewardedAd
+        val preloaded = cachedRewardedAd?.get()
         if (preloaded != null) {
             cachedRewardedAd = null
             preloaded.fullScreenContentCallback = object : FullScreenContentCallback() {
                 override fun onAdDismissedFullScreenContent() {
                     handler.removeCallbacks(timeoutRunnable)
+                    preloaded.fullScreenContentCallback = null
                     sessionRewardedAdsShown++
                     preloadRewardedAd(context)
                     triggerOnce()
@@ -116,6 +117,7 @@ internal object EspiumAdManager {
 
                 override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
                     handler.removeCallbacks(timeoutRunnable)
+                    preloaded.fullScreenContentCallback = null
                     preloadRewardedAd(context)
                     triggerOnce()
                 }
@@ -126,20 +128,26 @@ internal object EspiumAdManager {
 
         val adUnitId = context.getString(R.string.admob_rewarded_ad_unit_id)
         RewardedAd.load(
-            activity,
+            activity.applicationContext,
             adUnitId,
             AdRequest.Builder().build(),
             object : RewardedAdLoadCallback() {
                 override fun onAdLoaded(ad: RewardedAd) {
                     handler.removeCallbacks(timeoutRunnable)
+                    if (activity.isFinishing || activity.isDestroyed) {
+                        triggerOnce()
+                        return
+                    }
                     ad.fullScreenContentCallback = object : FullScreenContentCallback() {
                         override fun onAdDismissedFullScreenContent() {
+                            ad.fullScreenContentCallback = null
                             sessionRewardedAdsShown++
                             preloadRewardedAd(context)
                             triggerOnce()
                         }
 
                         override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
+                            ad.fullScreenContentCallback = null
                             preloadRewardedAd(context)
                             triggerOnce()
                         }
@@ -160,20 +168,20 @@ internal object EspiumAdManager {
     // ==========================================
     @Synchronized
     fun preloadInterstitialAd(context: Context) {
-        if (cachedInterstitialAd != null || isPreloadingInterstitial || sessionInterstitialsShown >= MAX_INTERSTITIALS_PER_SESSION) {
+        if (cachedInterstitialAd?.get() != null || isPreloadingInterstitial || sessionInterstitialsShown >= MAX_INTERSTITIALS_PER_SESSION) {
             return
         }
-        val activity = context as? Activity ?: return
+        val appContext = context.applicationContext
         isPreloadingInterstitial = true
-        val adUnitId = context.getString(R.string.admob_home_banner_unit_id)
+        val adUnitId = appContext.getString(R.string.admob_home_banner_unit_id)
 
         InterstitialAd.load(
-            activity,
+            appContext,
             adUnitId,
             AdRequest.Builder().build(),
             object : InterstitialAdLoadCallback() {
                 override fun onAdLoaded(ad: InterstitialAd) {
-                    cachedInterstitialAd = ad
+                    cachedInterstitialAd = java.lang.ref.WeakReference(ad)
                     isPreloadingInterstitial = false
                 }
 
@@ -200,12 +208,12 @@ internal object EspiumAdManager {
         }
 
         val activity = context as? Activity
-        if (activity == null) {
+        if (activity == null || activity.isFinishing || activity.isDestroyed) {
             onFinished()
             return
         }
 
-        val ad = cachedInterstitialAd
+        val ad = cachedInterstitialAd?.get()
         if (ad == null) {
             onFinished()
             preloadInterstitialAd(context)
@@ -223,6 +231,7 @@ internal object EspiumAdManager {
 
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
+                ad.fullScreenContentCallback = null
                 sessionInterstitialsShown++
                 lastInterstitialTimeMs = System.currentTimeMillis()
                 preloadInterstitialAd(context)
@@ -230,6 +239,7 @@ internal object EspiumAdManager {
             }
 
             override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
+                ad.fullScreenContentCallback = null
                 preloadInterstitialAd(context)
                 triggerOnce()
             }

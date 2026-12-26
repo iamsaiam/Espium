@@ -14,10 +14,12 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun MediaSettingsPage(preferences: android.content.SharedPreferences) {
     var revision by remember { mutableIntStateOf(0) }
+    val preferenceListener = remember(preferences) {
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
+    }
     DisposableEffect(preferences) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
-        preferences.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener) }
     }
     val general = listOf(
         MediaSetting("background_play", "Background play", "Keep audio playing when you switch tabs or turn off the screen.", true),

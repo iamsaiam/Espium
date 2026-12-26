@@ -239,13 +239,14 @@ class DownloadForegroundService : Service() {
 
         fun start(context: Context, taskId: String, title: String) {
             if (!registeredTasks.add(taskId)) return
-            val intent = Intent(context.applicationContext, DownloadForegroundService::class.java)
+            val appContext = context.applicationContext
+            val intent = Intent(appContext, DownloadForegroundService::class.java)
                 .setAction(ACTION_START).putExtra(EXTRA_TASK_ID, taskId).putExtra(EXTRA_TITLE, title)
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.applicationContext.startForegroundService(intent)
-                else context.applicationContext.startService(intent)
+                androidx.core.content.ContextCompat.startForegroundService(appContext, intent)
             } catch (error: Exception) {
-                android.util.Log.e("DownloadService", "Background start service restricted: ${error.message}")
+                registeredTasks.remove(taskId)
+                android.util.Log.e("DownloadService", "Foreground service start failed for task $taskId: ${error.message}", error)
             }
         }
 

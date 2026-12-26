@@ -211,7 +211,13 @@ class TorrentDownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         isStopping = false
-        startForeground(NOTIFICATION_ID, notification("Starting torrent engine"))
+        try {
+            startForeground(NOTIFICATION_ID, notification("Starting torrent engine"))
+        } catch (error: Exception) {
+            Log.w(TAG, "Android refused the torrent foreground service", error)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         scope.launch {
             try {
                 if (intent?.action !in setOf(ACTION_ADD_MAGNET, ACTION_ADD_FILE)) ensureEngine()
@@ -1339,11 +1345,11 @@ class TorrentDownloadService : Service() {
         if (managerToStop?.isRunning == true) checkpointResumeData()
         scope.cancel()
         managerToStop?.let { manager ->
-            Thread({
+            CoroutineScope(Dispatchers.IO).launch {
                 val until = System.currentTimeMillis() + RESUME_SHUTDOWN_WAIT_MS
-                while (pendingResumeHashes.isNotEmpty() && System.currentTimeMillis() < until) Thread.sleep(40)
+                while (pendingResumeHashes.isNotEmpty() && System.currentTimeMillis() < until) delay(40)
                 runCatching { manager.stop() }
-            }, "espium-torrent-stop").start()
+            }
         }
         sessionManager = null
         super.onDestroy()
@@ -1490,17 +1496,17 @@ class TorrentDownloadService : Service() {
         fun addTorrentFile(context: Context, uri: Uri) = send(context, ACTION_ADD_FILE, EXTRA_SOURCE, uri.toString())
         fun toggle(context: Context, id: String) = send(context, ACTION_TOGGLE, EXTRA_ID, id)
         fun recover(context: Context) {
-            ContextCompat.startForegroundService(context, Intent(context, TorrentDownloadService::class.java).setAction(ACTION_RECOVER))
+            startSafely(context, Intent(context, TorrentDownloadService::class.java).setAction(ACTION_RECOVER))
         }
         fun remove(context: Context, id: String) = send(context, ACTION_REMOVE, EXTRA_ID, id)
         fun delete(context: Context, id: String) = send(context, ACTION_DELETE, EXTRA_ID, id)
         fun setFilePriority(context: Context, id: String, index: Int, priority: String) {
             val intent = Intent(context, TorrentDownloadService::class.java).setAction(ACTION_SET_PRIORITY)
                 .putExtra(EXTRA_ID, id).putExtra(EXTRA_FILE_INDEX, index).putExtra(EXTRA_PRIORITY, priority)
-            ContextCompat.startForegroundService(context, intent)
+            startSafely(context, intent)
         }
         fun updateSettings(context: Context) {
-            ContextCompat.startForegroundService(context, Intent(context, TorrentDownloadService::class.java).setAction(ACTION_UPDATE_SETTINGS))
+            startSafely(context, Intent(context, TorrentDownloadService::class.java).setAction(ACTION_UPDATE_SETTINGS))
         }
         fun setSequential(context: Context, id: String, enabled: Boolean) = send(context, ACTION_SET_SEQUENTIAL, EXTRA_ID, id) {
             putExtra(EXTRA_ENABLED, enabled)
@@ -1508,19 +1514,25 @@ class TorrentDownloadService : Service() {
         fun setTorrentSpeedLimits(context: Context, id: String, downloadKbps: Int, uploadKbps: Int) {
             val intent = Intent(context, TorrentDownloadService::class.java).setAction(ACTION_SET_TORRENT_LIMIT)
                 .putExtra(EXTRA_ID, id).putExtra(EXTRA_DOWNLOAD_LIMIT, downloadKbps).putExtra(EXTRA_UPLOAD_LIMIT, uploadKbps)
-            ContextCompat.startForegroundService(context, intent)
+            startSafely(context, intent)
         }
         fun addTracker(context: Context, id: String, tracker: String) = send(context, ACTION_ADD_TRACKER, EXTRA_ID, id) { putExtra(EXTRA_TRACKER, tracker) }
         fun removeTracker(context: Context, id: String, tracker: String) = send(context, ACTION_REMOVE_TRACKER, EXTRA_ID, id) { putExtra(EXTRA_TRACKER, tracker) }
         fun renameFile(context: Context, id: String, index: Int, name: String) = send(context, ACTION_RENAME_FILE, EXTRA_ID, id) {
             putExtra(EXTRA_FILE_INDEX, index).putExtra(EXTRA_FILE_NAME, name)
         }
-        fun pauseAll(context: Context) { ContextCompat.startForegroundService(context, Intent(context, TorrentDownloadService::class.java).setAction(ACTION_PAUSE_ALL)) }
-        fun resumeAll(context: Context) { ContextCompat.startForegroundService(context, Intent(context, TorrentDownloadService::class.java).setAction(ACTION_RESUME_ALL)) }
+        fun pauseAll(context: Context) { startSafely(context, Intent(context, TorrentDownloadService::class.java).setAction(ACTION_PAUSE_ALL)) }
+        fun resumeAll(context: Context) { startSafely(context, Intent(context, TorrentDownloadService::class.java).setAction(ACTION_RESUME_ALL)) }
+
+        /** Android may refuse a foreground start (background app or daily limit); don't crash. */
+        private fun startSafely(context: Context, intent: Intent) {
+            runCatching { ContextCompat.startForegroundService(context, intent) }
+                .onFailure { Log.w(TAG, "Torrent service start refused", it) }
+        }
 
         private fun send(context: Context, action: String, key: String, value: String, extras: Intent.() -> Unit = {}) {
             val intent = Intent(context, TorrentDownloadService::class.java).setAction(action).putExtra(key, value).apply(extras)
-            ContextCompat.startForegroundService(context, intent)
+            startSafely(context, intent)
         }
 
         private fun magnetDisplayName(magnet: String): String {

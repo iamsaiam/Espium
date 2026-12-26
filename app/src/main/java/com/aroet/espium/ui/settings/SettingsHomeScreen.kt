@@ -40,6 +40,7 @@ internal fun SettingsHome(
     appearancePreferences: android.content.SharedPreferences,
     searchPreferences: android.content.SharedPreferences,
     homePreferencesForAppearance: android.content.SharedPreferences,
+    browserViewModel: com.aroet.espium.browser.BrowserViewModel,
     onTranslateEnabledChange: (Boolean) -> Unit,
     accessibilityPreferences: android.content.SharedPreferences,
     onDefaultTextZoomChange: (Int) -> Unit,
@@ -55,6 +56,7 @@ internal fun SettingsHome(
     onSaveCustomEngine: (String, String) -> Unit, onSaveCustomSuggestionTemplate: (String?) -> Unit, onRemoveCustomEngine: () -> Unit,
     onSearchEngineChange: (SearchEngine) -> Unit,
     onPrivateSearchEngineChange: (SearchEngine) -> Unit,
+    onOpenUrl: (String) -> Unit = {},
     onCategorySelected: (String) -> Unit, onBack: () -> Unit,
 ) {
     var searchExpanded by remember { mutableStateOf(query.isNotBlank()) }
@@ -67,7 +69,7 @@ internal fun SettingsHome(
     val autofillRepository = remember(context) { AutofillRepository(context) }
     val sections = listOf(
         "Display" to listOf("Media" to Icons.Default.VideoLibrary, "Appearance" to Icons.Default.Palette, "Accessibility" to Icons.Default.Accessibility),
-        "General" to listOf("Search engine" to Icons.Default.Search, "Homepage" to Icons.Default.Home, "Tabs" to Icons.Default.Tab, "Language" to Icons.Default.Language, "Default browser" to Icons.Default.OpenInBrowser, "Site settings" to Icons.Default.SettingsApplications, "Downloads" to Icons.Default.FileDownload, "Clear browsing data" to Icons.Default.DeleteSweep),
+        "General" to listOf("Search engine" to Icons.Default.Search, "Homepage" to Icons.Default.Home, "Tabs" to Icons.Default.Tab, "Language" to Icons.Default.Language, "Extensions" to Icons.Default.Extension, "Default browser" to Icons.Default.OpenInBrowser, "Site settings" to Icons.Default.SettingsApplications, "Downloads" to Icons.Default.FileDownload, "Clear browsing data" to Icons.Default.DeleteSweep),
         "Privacy and security" to listOf("Autofill" to Icons.Default.Password, "Payment methods" to Icons.Default.CreditCard, "Addresses and more" to Icons.Default.LocationOn),
     )
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -164,6 +166,13 @@ internal fun SettingsHome(
                     onRemoveCustomEngine = onRemoveCustomEngine,
                 )
             }
+        } else if (category == "Extensions") {
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                ExtensionsSettingsPage(model = browserViewModel, onOpenUrl = { url ->
+                    onBack()
+                    onOpenUrl(url)
+                })
+            }
         } else if (category == "Default browser") {
             Box(Modifier.fillMaxWidth().weight(1f)) { DefaultBrowserSettingsPage() }
         } else if (category == "Media") {
@@ -217,12 +226,14 @@ private fun SearchEngineSettingsPage(
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("browser_search", android.content.Context.MODE_PRIVATE) }
     var recentSearchRevision by remember { mutableIntStateOf(0) }
-    DisposableEffect(preferences) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+    val searchPrefListener = remember(preferences) {
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == "recent_search_queries") recentSearchRevision++
         }
-        preferences.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    DisposableEffect(preferences) {
+        preferences.registerOnSharedPreferenceChangeListener(searchPrefListener)
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(searchPrefListener) }
     }
     val recentSearchCount = remember(recentSearchRevision) {
         runCatching { org.json.JSONArray(preferences.getString("recent_search_queries", "[]")).length() }.getOrDefault(0)

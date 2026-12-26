@@ -38,22 +38,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import com.aroet.espium.ui.downloads.formatDownloadSize
 
-private var cachedRewardedAd: RewardedAd? = null
+private var cachedRewardedAd: java.lang.ref.WeakReference<RewardedAd>? = null
 private var isPreloadingAd = false
 
 private fun preloadRewardedAd(context: android.content.Context) {
-    if (cachedRewardedAd != null || isPreloadingAd) return
-    val activity = context as? android.app.Activity ?: return
+    val appContext = context.applicationContext
+    if (cachedRewardedAd?.get() != null || isPreloadingAd) return
     isPreloadingAd = true
-    val adUnitId = context.getString(R.string.admob_rewarded_ad_unit_id)
+    val adUnitId = appContext.getString(R.string.admob_rewarded_ad_unit_id)
     val adRequest = AdRequest.Builder().build()
     RewardedAd.load(
-        activity,
+        appContext,
         adUnitId,
         adRequest,
         object : RewardedAdLoadCallback() {
             override fun onAdLoaded(ad: RewardedAd) {
-                cachedRewardedAd = ad
+                cachedRewardedAd = java.lang.ref.WeakReference(ad)
                 isPreloadingAd = false
             }
             override fun onAdFailedToLoad(error: LoadAdError) {
@@ -91,7 +91,7 @@ internal object RewardedAdSessionManager {
 
 internal fun showRewardedAd(context: android.content.Context, onAdDismissed: () -> Unit) {
     val activity = context as? android.app.Activity
-    if (activity == null) {
+    if (activity == null || activity.isFinishing || activity.isDestroyed) {
         onAdDismissed()
         return
     }
@@ -108,17 +108,19 @@ internal fun showRewardedAd(context: android.content.Context, onAdDismissed: () 
     val timeoutRunnable = Runnable { triggerOnce() }
     handler.postDelayed(timeoutRunnable, 2800L)
 
-    val preloaded = cachedRewardedAd
+    val preloaded = cachedRewardedAd?.get()
     if (preloaded != null) {
         cachedRewardedAd = null
         preloaded.fullScreenContentCallback = object : com.google.android.gms.ads.FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
                 handler.removeCallbacks(timeoutRunnable)
+                preloaded.fullScreenContentCallback = null
                 preloadRewardedAd(context)
                 triggerOnce()
             }
             override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
                 handler.removeCallbacks(timeoutRunnable)
+                preloaded.fullScreenContentCallback = null
                 preloadRewardedAd(context)
                 triggerOnce()
             }
@@ -130,20 +132,26 @@ internal fun showRewardedAd(context: android.content.Context, onAdDismissed: () 
     val adUnitId = context.getString(R.string.admob_rewarded_ad_unit_id)
     val adRequest = AdRequest.Builder().build()
     RewardedAd.load(
-        activity,
+        activity.applicationContext,
         adUnitId,
         adRequest,
         object : RewardedAdLoadCallback() {
             override fun onAdLoaded(ad: RewardedAd) {
                 handler.removeCallbacks(timeoutRunnable)
+                if (activity.isFinishing || activity.isDestroyed) {
+                    triggerOnce()
+                    return
+                }
                 ad.fullScreenContentCallback = object : com.google.android.gms.ads.FullScreenContentCallback() {
                     override fun onAdDismissedFullScreenContent() {
                         handler.removeCallbacks(timeoutRunnable)
+                        ad.fullScreenContentCallback = null
                         preloadRewardedAd(context)
                         triggerOnce()
                     }
                     override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
                         handler.removeCallbacks(timeoutRunnable)
+                        ad.fullScreenContentCallback = null
                         preloadRewardedAd(context)
                         triggerOnce()
                     }
@@ -698,9 +706,12 @@ private fun SocialMediaFormatItemRow(
     }
     val qualityBadge = when {
         format.isAudio -> null
-        height >= 720 -> "High quality"
-        height in 1..480 -> "Low quality"
-        height in 481..719 -> "Standard"
+        height >= 2160 -> "4K Ultra HD"
+        height >= 1440 -> "2K Quad HD"
+        height >= 1080 -> "1080p Full HD"
+        height >= 720  -> "720p HD"
+        height >= 480  -> "480p SD"
+        height >= 360  -> "360p"
         else -> format.badge
     }
     Row(
@@ -734,9 +745,9 @@ private fun SocialMediaFormatItemRow(
                     Spacer(Modifier.width(6.dp))
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = when (badgeText) {
-                            "High quality" -> MaterialTheme.colorScheme.primaryContainer
-                            "Standard" -> MaterialTheme.colorScheme.secondaryContainer
+                        color = when {
+                            height >= 1080 -> MaterialTheme.colorScheme.primaryContainer
+                            height >= 720 -> MaterialTheme.colorScheme.secondaryContainer
                             else -> MaterialTheme.colorScheme.surfaceVariant
                         },
                     ) {
@@ -745,9 +756,9 @@ private fun SocialMediaFormatItemRow(
                             Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = when (badgeText) {
-                                "High quality" -> MaterialTheme.colorScheme.onPrimaryContainer
-                                "Standard" -> MaterialTheme.colorScheme.onSecondaryContainer
+                            color = when {
+                                height >= 1080 -> MaterialTheme.colorScheme.onPrimaryContainer
+                                height >= 720 -> MaterialTheme.colorScheme.onSecondaryContainer
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                             },
                         )
